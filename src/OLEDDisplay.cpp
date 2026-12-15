@@ -37,6 +37,17 @@
 
 #include "OLEDDisplay.h"
 
+// Width of the glyph for a font-table code, or 0 when the font has no glyph for it (control characters such
+// as '\n', and codes past the table). Text bytes are taken as unsigned: where char is signed (x86, the native
+// test builds), a code above 0x7F would otherwise index the jump table before its start.
+static uint8_t glyphWidth(const uint8_t *fontData, uint8_t code) {
+  uint8_t firstChar = pgm_read_byte(fontData + FIRST_CHAR_POS);
+  uint8_t numChars  = pgm_read_byte(fontData + CHAR_NUM_POS);
+  if (code < firstChar || code - firstChar >= numChars)
+    return 0;
+  return pgm_read_byte(fontData + JUMPTABLE_START + (code - firstChar) * JUMPTABLE_BYTES + JUMPTABLE_WIDTH);
+}
+
 OLEDDisplay::OLEDDisplay() {
 
 	displayWidth = 128;
@@ -668,7 +679,6 @@ void OLEDDisplay::drawStringf( int16_t x, int16_t y, char* buffer, String format
 }
 
 uint16_t OLEDDisplay::drawStringMaxWidth(int16_t xMove, int16_t yMove, uint16_t maxLineWidth, const String &strUser) {
-  uint16_t firstChar  = pgm_read_byte(fontData + FIRST_CHAR_POS);
   uint16_t lineHeight = pgm_read_byte(fontData + HEIGHT_POS);
 
   const char* text = strUser.c_str();
@@ -684,10 +694,10 @@ uint16_t OLEDDisplay::drawStringMaxWidth(int16_t xMove, int16_t yMove, uint16_t 
   uint16_t drawStringResult = 1; // later tested for 0 == error, so initialize to 1
 
   for (uint16_t i = 0; i < length; i++) {
-    char c = (this->fontTableLookupFunction)(text[i]);
+    uint8_t c = (this->fontTableLookupFunction)(text[i]);
     if (c == 0)
       continue;
-    strWidth += pgm_read_byte(fontData + JUMPTABLE_START + (c - firstChar) * JUMPTABLE_BYTES + JUMPTABLE_WIDTH);
+    strWidth += glyphWidth(fontData, c);
 
     // Always break on newline
     if (text[i] == '\n') {
@@ -737,23 +747,22 @@ uint16_t OLEDDisplay::drawStringMaxWidth(int16_t xMove, int16_t yMove, uint16_t 
 }
 
 uint16_t OLEDDisplay::getStringWidth(const char* text, uint16_t length, bool utf8) {
-  uint16_t firstChar        = pgm_read_byte(fontData + FIRST_CHAR_POS);
-
   uint16_t stringWidth = 0;
   uint16_t maxWidth = 0;
 
   for (uint16_t i = 0; i < length; i++) {
-    char c = text[i];
+    uint8_t c = text[i];
     if (utf8) {
       c = (this->fontTableLookupFunction)(c);
       if (c == 0)
         continue;
     }
-    stringWidth += pgm_read_byte(fontData + JUMPTABLE_START + (c - firstChar) * JUMPTABLE_BYTES + JUMPTABLE_WIDTH);
     if (c == 10) {
       maxWidth = max(maxWidth, stringWidth);
       stringWidth = 0;
+      continue;
     }
+    stringWidth += glyphWidth(fontData, c);
   }
 
   return max(maxWidth, stringWidth);
