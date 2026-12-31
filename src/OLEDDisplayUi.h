@@ -317,6 +317,16 @@ class OLEDDisplayUi {
      */
     void setOverlays(OverlayCallback* overlayFunctions, uint8_t overlayCount);
 
+    /**
+     * Get the registered overlay drawing functions.
+     */
+    OverlayCallback* getOverlays() const { return overlayFunctions; }
+
+    /**
+     * Get the number of registered overlay drawing functions.
+     */
+    uint8_t getOverlayCount() const { return overlayCount; }
+
 
     // Loading animation
     /**
