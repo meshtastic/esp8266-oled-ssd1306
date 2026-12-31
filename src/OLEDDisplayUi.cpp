@@ -51,6 +51,7 @@ OLEDDisplayUi::OLEDDisplayUi(OLEDDisplay *display) {
   lastTransitionDirection = 1;
   frameCount = 0;
   nextFrameNumber = -1;
+  overlayFunctions = nullptr;
   overlayCount = 0;
   indicatorDrawState = 1;
   loadingDrawFunction = LoadingDrawDefault;
